@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋 — Gomoku</title>
+    <style>
+        :root {
+            --board-bg: #dcb35c;
+            --board-line: #5a3a1a;
+            --cell-size: 38px;
+            --padding: 24px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .container {
+            display: flex;
+            gap: 36px;
+            align-items: stretch;
+            padding: 24px;
+        }
+
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 200px;
+            justify-content: center;
+        }
+
+        .panel-card {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            color: #e0e0e0;
+            text-align: center;
+        }
+
+        .panel-card h2 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #a0a0b0;
+            margin-bottom: 8px;
+        }
+
+        .turn-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .stone-preview {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        .stone-preview.black {
+            background: radial-gradient(circle at 35% 35%, #555, #111 50%, #000);
+        }
+
+        .stone-preview.white {
+            background: radial-gradient(circle at 35% 35%, #fff, #ccc 50%, #999);
+        }
+
+        .score-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            font-size: 16px;
+        }
+
+        .score-row .dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .dot.black {
+            background: radial-gradient(circle at 35% 35%, #555, #000);
+        }
+
+        .dot.white {
+            background: radial-gradient(circle at 35% 35%, #fff, #999);
+        }
+
+        .game-status {
+            font-size: 15px;
+            color: #f0c040;
+            min-height: 22px;
+            font-weight: 600;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px 0;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.12s, box-shadow 0.12s, background 0.15s;
+            letter-spacing: 0.5px;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            background: #e8a840;
+            color: #1a1a2e;
+        }
+
+        .btn-primary:hover {
+            background: #f0c060;
+            box-shadow: 0 4px 16px rgba(232, 168, 64, 0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ccc;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        .btn-undo {
+            background: rgba(255, 255, 255, 0.06);
+            color: #999;
+            font-size: 13px;
+            padding: 10px 0;
+        }
+
+        .btn-undo:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ccc;
+        }
+
+        .board-wrapper {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 16px;
+            backdrop-filter: blur(12px);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .winner-highlight {
+            color: #f0c040;
+            animation: pulse 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulse {
+            from {
+                opacity: 0.7;
+                transform: scale(1);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1.06);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column-reverse;
+                align-items: center;
+                gap: 16px;
+            }
+            .side-panel {
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: center;
+                min-width: auto;
+            }
+            .panel-card {
+                padding: 14px 18px;
+            }
+            :root {
+                --cell-size: 28px;
+                --padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="side-panel">
+            <div class="panel-card">
+                <h2>当前回合</h2>
+                <div class="turn-indicator" id="turnDisplay">
+                    <span class="stone-preview black" id="turnStone"></span>
+                    <span id="turnText">黑方</span>
+                </div>
+                <div class="game-status" id="statusMsg"></div>
+            </div>
+
+            <div class="panel-card">
+                <h2>比分</h2>
+                <div class="score-row">
+                    <span class="dot black"></span> <span>黑方</span>
+                    <strong id="scoreBlack">0</strong>
+                </div>
+                <div class="score-row">
+                    <span class="dot white"></span> <span>白方</span>
+                    <strong id="scoreWhite">0</strong>
+                </div>
+            </div>
+
+            <button class="btn-primary" id="btnNewGame">新游戏</button>
+            <button class="btn-undo" id="btnUndo">↩ 悔棋</button>
+        </div>
+
+        <div class="board-wrapper">
+            <canvas id="board"></canvas>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const BOARD_SIZE = 15;
+            const CELL = 38;
+            const PAD = 24;
+            const canvas = document.getElementById('board');
+            const ctx = canvas.getContext('2d');
+
+            const W = BOARD_SIZE * CELL + PAD * 2;
+            const H = BOARD_SIZE * CELL + PAD * 2;
+            canvas.width = W;
+            canvas.height = H;
+
+            let grid = [];
+            let currentPlayer = 1; // 1 = black, 2 = white
+            let gameOver = false;
+            let winner = null;
+            let winLine = null;
+            let history = [];
+            let scores = [0, 0, 0]; // 0 unused, 1 black, 2 white
+
+            const el = (id) => document.getElementById(id);
+
+            function init() {
+                grid = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+                currentPlayer = 1;
+                gameOver = false;
+                winner = null;
+                winLine = null;
+                history = [];
+                updateUI();
+                draw();
+            }
+
+            function updateUI() {
+                const turnStone = el('turnStone');
+                const turnText = el('turnText');
+                const status = el('statusMsg');
+                if (gameOver && winner) {
+                    turnStone.className = 'stone-preview ' + (winner === 1 ? 'black' : 'white');
+                    turnText.textContent = winner === 1 ? '黑方胜!' : '白方胜!';
+                    turnText.classList.add('winner-highlight');
+                    status.textContent = '';
+                } else if (gameOver && !winner) {
+                    turnText.textContent = '平局';
+                    turnText.classList.remove('winner-highlight');
+                    status.textContent = '';
+                } else {
+                    turnStone.className = 'stone-preview ' + (currentPlayer === 1 ? 'black' : 'white');
+                    turnText.textContent = currentPlayer === 1 ? '黑方' : '白方';
+                    turnText.classList.remove('winner-highlight');
+                    status.textContent = '点击棋盘落子';
+                }
+                el('scoreBlack').textContent = scores[1];
+                el('scoreWhite').textContent = scores[2];
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, W, H);
+
+                // board background
+                ctx.fillStyle = '#dcb35c';
+                ctx.beginPath();
+                ctx.roundRect(PAD - 8, PAD - 8, BOARD_SIZE * CELL + 16, BOARD_SIZE * CELL + 16, 8);
+                ctx.fill();
+
+                // grid lines
+                ctx.strokeStyle = '#5a3a1a';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    const pos = PAD + i * CELL;
+                    ctx.beginPath();
+                    ctx.moveTo(PAD, pos);
+                    ctx.lineTo(PAD + (BOARD_SIZE - 1) * CELL, pos);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(pos, PAD);
+                    ctx.lineTo(pos, PAD + (BOARD_SIZE - 1) * CELL);
+                    ctx.stroke();
+                }
+
+                // star points
+                const stars = BOARD_SIZE === 15
+                    ? [[3, 3], [3, 7], [3, 11], [7, 3], [7, 7], [7, 11], [11, 3], [11, 7], [11, 11]]
+                    : [];
+                for (const [r, c] of stars) {
+                    ctx.fillStyle = '#5a3a1a';
+                    ctx.beginPath();
+                    ctx.arc(PAD + c * CELL, PAD + r * CELL, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // stones
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if (grid[r][c] === 0) continue;
+                        const cx = PAD + c * CELL;
+                        const cy = PAD + r * CELL;
+                        const rStone = CELL * 0.44;
+
+                        // shadow
+                        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+                        ctx.beginPath();
+                        ctx.arc(cx + 1.5, cy + 2, rStone, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (grid[r][c] === 1) {
+                            const grad = ctx.createRadialGradient(cx - rStone * 0.3, cy - rStone * 0.3, rStone * 0.1, cx, cy, rStone);
+                            grad.addColorStop(0, '#555');
+                            grad.addColorStop(0.5, '#1a1a1a');
+                            grad.addColorStop(1, '#000');
+                            ctx.fillStyle = grad;
+                        } else {
+                            const grad = ctx.createRadialGradient(cx - rStone * 0.3, cy - rStone * 0.3, rStone * 0.1, cx, cy, rStone);
+                            grad.addColorStop(0, '#fff');
+                            grad.addColorStop(0.5, '#ddd');
+                            grad.addColorStop(1, '#999');
+                            ctx.fillStyle = grad;
+                        }
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rStone, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // last move dot
+                        if (history.length > 0) {
+                            const last = history[history.length - 1];
+                            if (last.r === r && last.c === c && !gameOver) {
+                                ctx.fillStyle = grid[r][c] === 1 ? '#ff4444' : '#ff4444';
+                                ctx.beginPath();
+                                ctx.arc(cx, cy, rStone * 0.28, 0, Math.PI * 2);
+                                ctx.fill();
+                            }
+                        }
+                    }
+                }
+
+                // win line highlight
+                if (winLine) {
+                    for (const { r, c } of winLine) {
+                        const cx = PAD + c * CELL;
+                        const cy = PAD + r * CELL;
+                        ctx.strokeStyle = '#ff3333';
+                        ctx.lineWidth = 3;
+                        ctx.shadowColor = '#ff0000';
+                        ctx.shadowBlur = 8;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, CELL * 0.5, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+
+            function getCell(ex, ey) {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = W / rect.width;
+                const scaleY = H / rect.height;
+                const mx = (ex - rect.left) * scaleX;
+                const my = (ey - rect.top) * scaleY;
+                const c = Math.round((mx - PAD) / CELL);
+                const r = Math.round((my - PAD) / CELL);
+                if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) return null;
+                return { r, c };
+            }
+
+            function checkWin(r, c) {
+                const dirs = [
+                    [0, 1],
+                    [1, 0],
+                    [1, 1],
+                    [1, -1],
+                ];
+                const player = grid[r][c];
+                for (const [dr, dc] of dirs) {
+                    const line = [{ r, c }];
+                    // forward
+                    for (let i = 1; i < 5; i++) {
+                        const nr = r + dr * i;
+                        const nc = c + dc * i;
+                        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && grid[nr][nc] === player) {
+                            line.push({ r: nr, c: nc });
+                        } else break;
+                    }
+                    // backward
+                    for (let i = 1; i < 5; i++) {
+                        const nr = r - dr * i;
+                        const nc = c - dc * i;
+                        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && grid[nr][nc] === player) {
+                            line.unshift({ r: nr, c: nc });
+                        } else break;
+                    }
+                    if (line.length >= 5) {
+                        return line;
+                    }
+                }
+                return null;
+            }
+
+            function checkDraw() {
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if (grid[r][c] === 0) return false;
+                    }
+                }
+                return true;
+            }
+
+            function place(r, c) {
+                if (gameOver) return;
+                if (grid[r][c] !== 0) return;
+                grid[r][c] = currentPlayer;
+                history.push({ r, c });
+
+                const line = checkWin(r, c);
+                if (line && line.length >= 5) {
+                    gameOver = true;
+                    winner = currentPlayer;
+                    winLine = line.slice(0, 5);
+                    scores[currentPlayer]++;
+                    updateUI();
+                    draw();
+                    return;
+                }
+
+                if (checkDraw()) {
+                    gameOver = true;
+                    winner = null;
+                    updateUI();
+                    draw();
+                    return;
+                }
+
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+                updateUI();
+                draw();
+            }
+
+            function undo() {
+                if (gameOver) return;
+                if (history.length === 0) return;
+                const last = history.pop();
+                grid[last.r][last.c] = 0;
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+                updateUI();
+                draw();
+            }
+
+            canvas.addEventListener('click', (e) => {
+                const cell = getCell(e.clientX, e.clientY);
+                if (!cell) return;
+                place(cell.r, cell.c);
+            });
+
+            el('btnNewGame').addEventListener('click', init);
+            el('btnUndo').addEventListener('click', undo);
+
+            // keyboard shortcut: Ctrl+Z to undo
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 'z') {
+                    e.preventDefault();
+                    undo();
+                }
+            });
+
+            init();
+        })();
+    </script>
+</body>
+</html>
